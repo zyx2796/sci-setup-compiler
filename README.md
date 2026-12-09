@@ -46,12 +46,13 @@
 
 ```
 scan_inputs.py   材料 → CANDIDATES.json / TASK_PLAN.md / materials.txt
-render.py        spec → normalize → layout → SVG + drawio + PDF + PNG + layout.json
+autospec.py      材料 → 首版 spec 草稿（部件/步骤/阶段 + 只保留说得出方向的关系）
+render.py        spec（或 --auto 现起草）→ layout → SVG + drawio + PDF + PNG + layout.json
 validate.py      32~33 项检查（grounded / semantics / export），阻断与提示分级
 finalize.py      合同字段绑定 → result.json / REPORT.md / 三张 CSV / MANIFEST.json
 edit.py          spec / drawio / svg 三种再编辑入口 + EDITS.md
 traced.py        元素 → 原句，并判断原句是否真在材料里
-selftest.py      17 项，含 6 条对抗用例
+selftest.py      18 项，含 7 条对抗/退化用例
 setuplib/
   parts.py       唯一词表：部件类型、连线语义、介质、证据分级、单元预设、位号规则
   spec.py        归一化、图型推断、编码、图例反推、统计
@@ -88,4 +89,9 @@ setuplib/
 
 ## 版本
 
-1.0.0 —— 见 `TEST_RESULTS.md` 的实测记录。
+1.0.0 —— 见 `TEST_RESULTS.md` 的实测记录（含提交后第二轮自查修掉的 5 个缺陷）。
+
+1.0.1 —— 新增 `autospec.py` 与 `render.py --auto`：材料直出草稿，零模型决策；
+证据档位不再被 `source` 字典吞掉（`moderate` 保持虚线）；`finalize` 每次都写
+`CHANGELOG.md`，`change_record` 不再落空；校验器在缺 `--material` 时回落
+`work/materials.txt`；回流边纳入回边判定。

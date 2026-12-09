@@ -337,6 +337,39 @@ def main(argv=None):
                "rc=%d, stderr=%s" % (res_empty["render"].returncode,
                                      (res_empty["render"].stderr or "").strip().splitlines()[-1][:50]
                                      if res_empty["render"].stderr.strip() else "clean"))
+
+        # 16 ---- material-only draft (no hand-written spec) ----------------
+        auto_root = os.path.join(base, "auto")
+        auto_in = os.path.join(auto_root, "input")
+        auto_out = os.path.join(auto_root, "out")
+        auto_work = os.path.join(auto_out, "work")
+        for path in (auto_in, auto_work, auto_out):
+            os.makedirs(path, exist_ok=True)
+        with open(os.path.join(auto_in, "material.md"), "w", encoding="utf-8") as handle:
+            handle.write(MATERIAL)
+        with open(os.path.join(auto_in, "case.json"), "w", encoding="utf-8") as handle:
+            json.dump({"case_id": "case-auto", "output_contract": {"figure": "string",
+                                                                   "change_record": "array"}}, handle,
+                      ensure_ascii=False)
+        auto_render = run([RENDER, "--auto", auto_in, "--out", auto_out, "--formats", "svg,drawio",
+                           "--no-mpl"])
+        auto_fin = run([FINALIZE, "--case", os.path.join(auto_in, "case.json"),
+                        "--output", auto_out, "--work", auto_work])
+        auto_val = run([VALIDATE, "--out", auto_out, "--case", os.path.join(auto_in, "case.json")])
+        auto_checks = json.load(open(os.path.join(auto_work, "checks.json"), encoding="utf-8")) \
+            if os.path.isfile(os.path.join(auto_work, "checks.json")) else {}
+        auto_res = json.load(open(os.path.join(auto_out, "result.json"), encoding="utf-8")) \
+            if os.path.isfile(os.path.join(auto_out, "result.json")) else {}
+        blocked = (auto_checks.get("summary") or {}).get("blocked_ids") or []
+        # a draft may honestly lack a loop the material hints at; what it must
+        # never do is invent a part, a number or a quote
+        fabrication = [b for b in blocked
+                       if b in ("parts_grounded", "values_grounded", "links_traceable")]
+        record("auto: material-only draft still yields a checked figure",
+               auto_render.returncode == 0 and os.path.isfile(os.path.join(auto_out, "figure.svg"))
+               and not fabrication and bool(auto_res.get("change_record")),
+               "rc=%d, blocked=%s, status=%s"
+               % (auto_render.returncode, blocked, auto_res.get("status")))
     finally:
         if not args.keep:
             shutil.rmtree(base, ignore_errors=True)

@@ -255,7 +255,7 @@ def semantic_checks(ctx):
 
     # ---- loops / parallel / waste ---------------------------------------
     text = norm(ctx.material)
-    back_edges = [e for e in ctx.edges if e["route"] == "back" or e["type"] == "loop"]
+    back_edges = [e for e in ctx.edges if e["route"] == "back" or e["type"] in ("loop", "reflux")]
     if figure == "route":
         out.append(check("loop_present", "semantics", "info", True,
                          "技术路线图按阶段推进，不表达回流"))
@@ -584,6 +584,15 @@ def main(argv=None):
     if args.material and os.path.isfile(args.material):
         with open(args.material, "r", encoding="utf-8", errors="replace") as handle:
             material = handle.read()
+    if not material:
+        # scan_inputs.py leaves the joined material in work/; fall back to it so a
+        # forgotten --material does not turn every quote into "not traceable".
+        for candidate in (os.path.join(work, "materials.txt"),
+                          os.path.join(args.out, "materials.txt")):
+            if os.path.isfile(candidate):
+                with open(candidate, "r", encoding="utf-8", errors="replace") as handle:
+                    material = handle.read()
+                break
 
     report = run(args.out, material, case, spec, layout, emit)
     os.makedirs(work, exist_ok=True)

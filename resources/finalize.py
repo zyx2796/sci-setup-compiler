@@ -84,6 +84,7 @@ def collect(outdir, workdir):
         "evidence": abspath("EVIDENCE.md"),
         "report": abspath("REPORT.md"),
         "edits": abspath("EDITS.md"),
+        "changelog": abspath("CHANGELOG.md"),
         "checks": abspath(os.path.join(workdir, "checks.json")),
         "spec": abspath(os.path.join(workdir, "spec.normalized.json")),
         "layout": abspath(os.path.join(workdir, "layout.json")),
@@ -110,7 +111,8 @@ def build_slots(files, spec, checks_doc, edit_record):
         "legend": [{"label": row.get("label", ""), "kind": row.get("kind", "")}
                    for row in spec.get("legend", [])],
         "evidence_map": files["evidence"],
-        "change_log": files["edits"] or files["candidates"],
+        "change_log": change_rows(edit_record, spec),
+        "change_log_file": files["edits"] or files["changelog"],
         "export_checks": {"status": summary.get("status"), "total": summary.get("total"),
                           "passed": summary.get("passed"), "blocked": summary.get("blocked"),
                           "blocked_ids": summary.get("blocked_ids", []),
@@ -245,6 +247,38 @@ def write_evidence(outdir, spec):
     missing = [n["id"] for n in spec["nodes"] if not (n.get("source") or {}).get("quote")]
     lines.append("未标注原文片段的元素：%s" % ("、".join(missing) if missing else "无"))
     with open(os.path.join(outdir, "EVIDENCE.md"), "w", encoding="utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")
+
+
+# --------------------------------------------------------------------------
+# change record
+# --------------------------------------------------------------------------
+def change_rows(edit_record, spec):
+    """What changed, in a form the contract can point at.
+
+    A first version still needs a record: "nothing was edited yet" is a fact the
+    reviewer has to be able to read, not a missing field.
+    """
+    rows = (edit_record or {}).get("changes") or []
+    if rows:
+        return rows
+    return [{"action": "created", "element": "figure",
+             "from": None, "to": spec.get("title") or "figure",
+             "note": "首版由材料生成，未做人工修改"}]
+
+
+def write_changelog(outdir, rows):
+    lines = ["# 修改记录", "",
+             "改一个标注后重跑 `finalize.py`，本表会按 `work/edit_record.json` 追加前后对照。", "",
+             "| # | 动作 | 元素 | 原值 | 现值 | 说明 |", "|---|---|---|---|---|---|"]
+    for index, row in enumerate(rows, start=1):
+        lines.append("| %d | %s | %s | %s | %s | %s |"
+                     % (index, row.get("action") or "edit", row.get("element") or "—",
+                        row.get("from") if row.get("from") is not None else "—",
+                        row.get("to") if row.get("to") is not None else "—",
+                        row.get("note") or ""))
+    lines.append("")
+    with open(os.path.join(outdir, "CHANGELOG.md"), "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
 
 
@@ -411,6 +445,8 @@ def main(argv=None):
 
     write_tables(outdir, spec)
     write_evidence(outdir, spec)
+    rows = change_rows(edit_record, spec)
+    write_changelog(outdir, rows)
     files = collect(outdir, workdir)
 
     summary = (checks_doc or {}).get("summary") or {}
@@ -486,9 +522,7 @@ def main(argv=None):
             "evidence": files["evidence"],
         },
         "uncertainty": slots["uncertainty"],
-        "change_record": edit_record.get("changes") or [
-            {"action": "created", "element": "figure", "from": None, "to": spec["title"] or "figure",
-             "note": "首版由材料生成，未做人工修改"}],
+        "change_record": rows,
         "artifacts": manifest,
         "figure_status": emit.get("status"),
         "degraded": emit.get("degraded") or [],

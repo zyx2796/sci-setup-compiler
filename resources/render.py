@@ -46,7 +46,11 @@ def collect_text(spec):
 
 def parse_args(argv):
     ap = argparse.ArgumentParser(description="compile an experimental-setup figure")
-    ap.add_argument("--spec", required=True)
+    ap.add_argument("--spec", default=None,
+                    help="normalised spec; omit with --auto to derive one from the material")
+    ap.add_argument("--auto", default=None, metavar="INPUT_DIR",
+                    help="derive a first-draft spec from this case input folder")
+    ap.add_argument("--figure-type", default=None)
     ap.add_argument("--out", required=True)
     ap.add_argument("--stem", default="figure")
     ap.add_argument("--dpi", type=int, default=400)
@@ -103,7 +107,35 @@ def main(argv=None):
     os.makedirs(work, exist_ok=True)
 
     try:
-        payload = spec_mod.load_any(args.spec)
+        if args.spec:
+            payload = spec_mod.load_any(args.spec)
+        else:
+            # No hand-written spec: derive the first draft from the material so
+            # that a stalled agent still gets a real figure instead of nothing.
+            import autospec
+            source = args.auto or os.environ.get("SETUP_INPUT", "/input")
+            if os.path.isdir(source):
+                text, used = autospec.read_input(source)
+            else:
+                text, used = autospec.read_input(os.path.dirname(os.path.abspath(source)) or ".")
+            if not text.strip():
+                print(json.dumps({"status": "failed",
+                                  "reason": "no readable material under %s" % source},
+                                 ensure_ascii=False))
+                return 3
+            draft, orphans = autospec.build(text, args.figure_type, None)
+            args.spec = os.path.join(work, "spec.json")
+            with open(args.spec, "w", encoding="utf-8") as handle:
+                json.dump(draft, handle, ensure_ascii=False, indent=1)
+            # the trace-back check reads the material from work/, so auto mode has
+            # to leave it there just like scan_inputs.py does
+            with open(os.path.join(work, "materials.txt"), "w", encoding="utf-8") as handle:
+                handle.write(text)
+            manifest = os.path.join(work, "inputs.json")
+            if not os.path.exists(manifest):
+                with open(manifest, "w", encoding="utf-8") as handle:
+                    json.dump({"sources": used, "mode": "auto"}, handle, ensure_ascii=False, indent=1)
+            payload = draft
         spec = spec_mod.normalise(payload)
     except spec_mod.SpecError as exc:
         print(json.dumps({"status": "failed", "reason": str(exc)}, ensure_ascii=False))

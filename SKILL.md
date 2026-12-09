@@ -55,6 +55,22 @@ python3 "$SKILL_DIR/resources/finalize.py" --case /input/case.json \
 改 spec 再重跑，不要绕过。`finalize.py` 之后可再跑一次 `validate.py`（此时 `result.json`
 已存在，`result_json_present` 会变绿）。
 
+**没时间写 spec 时**：`--auto` 直接由材料生成首版图稿，把「部件识别 + 编号步骤」这类机械
+活包掉，你只需要核对与修正：
+
+```bash
+python3 "$SKILL_DIR/resources/autospec.py" --input /input --out /app/work/spec.json
+# 或一步到位：不给 --spec，让 render 自己起草（草稿同时留在 work/spec.json）
+python3 "$SKILL_DIR/resources/render.py" --auto /input --out /app/output \
+        --formats svg,drawio,pdf,png --dpi 400
+```
+
+`autospec` 的取舍是**宁缺勿造**：它只画材料里点名且说得出连接的部件，关系一律标
+`evidence: moderate`（图例显示为「材料支持」的虚线）；材料点到却没说明怎么接的部件，
+会写进 `notes` 与 `result.json.uncertainty`，**不会补一条看着像的线**。所以拿到草稿后
+必做两件事：一是把 `moderate` 改成 `strong` 的地方要有原句支撑，二是补上它列为
+「未说明连接」的那几条。
+
 反查某个元素出自哪句话：
 
 ```bash
@@ -210,7 +226,7 @@ python3 "$SKILL_DIR/resources/traced.py" --out /app/output --element edge:S301->
 | `step_table` / `steps` | `STEPS.csv`（路线图回落 `STAGES.csv`） |
 | `evidence_map` / `provenance` / `traceability` | `EVIDENCE.md` |
 | `qa_report` / `checks` / `export_checks` | `work/checks.json` 摘要 |
-| `change_record` / `edits` / `revision` | `EDITS.md`（无编辑时为首版记录） |
+| `change_record` / `edits` / `revision` | `CHANGELOG.md`（有编辑则并上 `EDITS.md` 的前后对照） |
 | `uncertainty` / `limitation` | 提示项 + 方法学限制 |
 
 字段没有任何产物可绑时**保持 `null` 并进 `unresolved_contract_fields`**，`status` 降为
@@ -242,6 +258,8 @@ svg 模式只改文字。**不要**用"重新画一张"冒充"改原图"。
 | 没有覆盖中文的字体 | 照常出图，`font.status=missing_cjk_font` 并写进 `uncertainty` |
 | 材料是扫描 PDF 无文字层 | `scan_inputs.unreadable` 记录；不编造内容，报告里写明哪部分没画 |
 | spec 为空 | `render.py` 返回 3，`status=unable`，输出说明而不是空白图 |
+| 来不及写 spec | `render.py --auto /input` 出草稿，`partial` 也好过空手交卷 |
+| 材料里点名但没说明连接 | 不补线，写进 `notes` 与 `uncertainty`，图上留白 |
 | 字段超 50 或总量超 2MB | 先删 `examples/` 大图与本文件里的冗余，不要删 `resources/` |
 
 ## 自检
@@ -262,11 +280,12 @@ TEST_RESULTS.md              一次真实运行的自检输出与修掉的缺陷
 examples/minimal_example.md  最小输入 + spec + 示意输出
 environment/resources.yaml   文件清单、依赖、配额
 resources/scan_inputs.py     材料扫描 → 候选实体/步骤/线索
+resources/autospec.py        材料 → 首版 spec 草稿（零模型决策，宁缺勿造）
 resources/render.py          spec → SVG / draw.io / PDF / PNG + 布局 sidecar
 resources/validate.py        32~33 项检查，分组 grounded / semantics / export
 resources/finalize.py        合同绑定 → result.json / REPORT.md / 三张 CSV
 resources/edit.py            源文件再编辑（spec / drawio / svg 三种）
 resources/traced.py          元素 → 原句反查
-resources/selftest.py        17 项自检
+resources/selftest.py        18 项自检
 resources/setuplib/          领域词表、规格归一、布局、双后端渲染、drawio
 ```

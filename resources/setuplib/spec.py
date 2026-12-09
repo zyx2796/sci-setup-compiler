@@ -310,7 +310,14 @@ def normalise_links(payload, nodes, by_id, by_label, figure):
             ltype = {"pipes": "pipe", "flows": "flow", "connections": "pipe"}.get(group, "sequence" if figure == "workflow" else "pipe")
         medium = parts.norm(_first(item, "medium", "carrier", "fluid", default=""))
         evidence = normalise_evidence(item.get("source") or item.get("evidence") or {})
-        tier = parts.norm(_first(item, "evidence_tier", "tier", default="")) or evidence["tier"]
+        # "evidence": "moderate" is a sibling of "source": {"quote": ...} and must
+        # survive it: a hedge in the material has to stay a hedge in the drawing,
+        # so the explicit tier is read before the (usually tier-less) source dict.
+        tier = parts.norm(_first(item, "evidence_tier", "tier", default=""))
+        if not tier and isinstance(item.get("evidence"), str):
+            tier = parts.norm(item["evidence"])
+        if not tier:
+            tier = evidence["tier"]
         link = {
             "id": parts.norm(_first(item, "id", default="")) or "e%d" % index,
             "from": src,
