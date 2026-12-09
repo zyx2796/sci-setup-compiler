@@ -99,7 +99,7 @@ def dump_layout(layout, spec, path):
         json.dump(payload, handle, ensure_ascii=False, indent=2)
 
 
-def draft_result(out, work, case_path, spec, report, stem="figure"):
+def draft_result(out, work, case_paths, spec, report, stem="figure"):
     """Write an honest contract-shaped result.json as soon as the figure exists.
 
     The contract lives on result.json, and an agent that runs out of budget
@@ -108,7 +108,9 @@ def draft_result(out, work, case_path, spec, report, stem="figure"):
     finalize.py overwrites it with the checked version.
     """
     case = {}
-    for path in (case_path, os.path.join(os.path.dirname(os.path.abspath(work)), "input", "case.json")):
+    if isinstance(case_paths, str):
+        case_paths = [case_paths]
+    for path in case_paths:
         if path and os.path.isfile(path):
             try:
                 with open(path, "r", encoding="utf-8-sig") as handle:
@@ -287,10 +289,16 @@ def main(argv=None):
     dump_layout(layout, spec, os.path.join(work, "layout.json"))
 
     # keep a contract-shaped result on disk even if nothing else runs afterwards
-    case_hint = args.case or os.path.join(os.path.dirname(os.path.abspath(args.out)), "input",
-                                          "case.json")
+    # the case file may sit in /input, beside the output, or in the folder we were
+    # told to read -- try all three rather than guess one
+    case_hints = [args.case,
+                  os.path.join(args.auto, "case.json") if args.auto else None,
+                  "/input/case.json",
+                  os.path.join(os.path.dirname(os.path.abspath(args.out)), "input", "case.json"),
+                  os.path.join(os.path.dirname(os.path.abspath(work)), "input", "case.json")]
     try:
-        report["draft_result"] = draft_result(args.out, work, case_hint, spec, report, stem)
+        report["draft_result"] = draft_result(args.out, work, [c for c in case_hints if c],
+                                              spec, report, stem)
     except Exception as exc:  # noqa: BLE001 - a draft must never break the render
         report["draft_result_error"] = "%s: %s" % (type(exc).__name__, exc)
         with open(os.path.join(work, "emit.json"), "w", encoding="utf-8") as handle:

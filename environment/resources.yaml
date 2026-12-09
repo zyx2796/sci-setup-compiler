@@ -1,9 +1,9 @@
 # 运行必需的脚本与资源
-# 只由 UTF-8 文本文件构成：22 个文件（不含本清单自身），合计 342137 B，无二进制、无软链接。
+# 只由 UTF-8 文本文件构成：22 个文件（不含本清单自身），合计 342749 B，无二进制、无软链接。
 
 name: sci-setup-figure-compiler
-version: "1.0.2"
-generated_by: "setuplib 1.0.2"
+version: "1.0.3"
+generated_by: "setuplib 1.0.3"
 
 files:
   - path: SKILL.md
@@ -14,7 +14,7 @@ files:
     bytes: 46
   - path: README.md
     role: 为什么这样设计、架构、覆盖与限制、版本
-    bytes: 6498
+    bytes: 6714
   - path: TEST_RESULTS.md
     role: 自检输出、三案例实测、两轮修掉的真实缺陷、复现命令
     bytes: 8501
@@ -32,7 +32,7 @@ files:
     bytes: 26688
   - path: resources/render.py
     role: spec（或 --auto）→ 布局 → SVG/drawio/PDF/PNG，并写 work/layout.json
-    bytes: 14905
+    bytes: 15301
   - path: resources/scan_inputs.py
     role: 读入材料并抽取设备位号/数值/编号步骤/单元/线索 → CANDIDATES.json + TASK_PLAN.md
     bytes: 8919

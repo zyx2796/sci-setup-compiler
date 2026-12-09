@@ -5,4 +5,4 @@ optional and only used for PDF/PNG.  Version is reported in result.json so a
 delivered figure can be matched to the code that made it.
 """
 
-__version__ = "1.0.2"
+__version__ = "1.0.3"

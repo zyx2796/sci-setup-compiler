@@ -98,3 +98,6 @@ setuplib/
 
 1.0.2 —— `render.py` 落一份诚实的草稿 `result.json`（`status=partial`，只绑已存在的产物）：
 合同不再等到最后一步才出现，agent 预算耗尽时仍有可评分产物；`finalize` 覆盖之。
+
+1.0.3 —— 草稿 `result.json` 的定位修正：`case.json` 在 `/input`、`/app/input`、`--auto` 目录
+三种位置都能找到（此前容器里 `/input/case.json` 找不到，草稿实际不落地）。
