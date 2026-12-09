@@ -353,6 +353,7 @@ def main(argv=None):
                       ensure_ascii=False)
         auto_render = run([RENDER, "--auto", auto_in, "--out", auto_out, "--formats", "svg,drawio",
                            "--no-mpl"])
+        draft_ok = os.path.isfile(os.path.join(auto_out, "result.json"))
         auto_fin = run([FINALIZE, "--case", os.path.join(auto_in, "case.json"),
                         "--output", auto_out, "--work", auto_work])
         auto_val = run([VALIDATE, "--out", auto_out, "--case", os.path.join(auto_in, "case.json")])
@@ -367,7 +368,7 @@ def main(argv=None):
                        if b in ("parts_grounded", "values_grounded", "links_traceable")]
         record("auto: material-only draft still yields a checked figure",
                auto_render.returncode == 0 and os.path.isfile(os.path.join(auto_out, "figure.svg"))
-               and not fabrication and bool(auto_res.get("change_record")),
+               and draft_ok and not fabrication and bool(auto_res.get("change_record")),
                "rc=%d, blocked=%s, status=%s"
                % (auto_render.returncode, blocked, auto_res.get("status")))
     finally:

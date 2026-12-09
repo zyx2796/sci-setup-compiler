@@ -1,23 +1,23 @@
 # 运行必需的脚本与资源
-# 只由 UTF-8 文本文件构成：22 个文件（不含本清单自身），合计 336515 B，无二进制、无软链接。
+# 只由 UTF-8 文本文件构成：22 个文件（不含本清单自身），合计 342137 B，无二进制、无软链接。
 
 name: sci-setup-figure-compiler
-version: "1.0.1"
-generated_by: "setuplib 1.0.1"
+version: "1.0.2"
+generated_by: "setuplib 1.0.2"
 
 files:
   - path: SKILL.md
     role: 调用契约：触发条件、四步命令 + --auto 草稿、spec 字段表、硬规则、检查项与修法、合同绑定、降级表
-    bytes: 15826
+    bytes: 16113
   - path: GITHUB_URL.txt
     role: 仓库地址
     bytes: 46
   - path: README.md
     role: 为什么这样设计、架构、覆盖与限制、版本
-    bytes: 6267
+    bytes: 6498
   - path: TEST_RESULTS.md
     role: 自检输出、三案例实测、两轮修掉的真实缺陷、复现命令
-    bytes: 8244
+    bytes: 8501
   - path: examples/minimal_example.md
     role: 最小输入 + spec + 示意输出（示例，非真题）
     bytes: 4294
@@ -32,13 +32,13 @@ files:
     bytes: 26688
   - path: resources/render.py
     role: spec（或 --auto）→ 布局 → SVG/drawio/PDF/PNG，并写 work/layout.json
-    bytes: 10145
+    bytes: 14905
   - path: resources/scan_inputs.py
     role: 读入材料并抽取设备位号/数值/编号步骤/单元/线索 → CANDIDATES.json + TASK_PLAN.md
     bytes: 8919
   - path: resources/selftest.py
     role: 18 项自检，含 7 条对抗/退化用例，全部跑真实命令行
-    bytes: 22288
+    bytes: 22375
   - path: resources/setuplib/__init__.py
     role: 版本号；导入不引入第三方依赖
     bytes: 317

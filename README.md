@@ -95,3 +95,6 @@ setuplib/
 证据档位不再被 `source` 字典吞掉（`moderate` 保持虚线）；`finalize` 每次都写
 `CHANGELOG.md`，`change_record` 不再落空；校验器在缺 `--material` 时回落
 `work/materials.txt`；回流边纳入回边判定。
+
+1.0.2 —— `render.py` 落一份诚实的草稿 `result.json`（`status=partial`，只绑已存在的产物）：
+合同不再等到最后一步才出现，agent 预算耗尽时仍有可评分产物；`finalize` 覆盖之。

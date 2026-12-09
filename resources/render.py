@@ -51,6 +51,7 @@ def parse_args(argv):
     ap.add_argument("--auto", default=None, metavar="INPUT_DIR",
                     help="derive a first-draft spec from this case input folder")
     ap.add_argument("--figure-type", default=None)
+    ap.add_argument("--case", default=None, help="case.json, for the contract in the draft result")
     ap.add_argument("--out", required=True)
     ap.add_argument("--stem", default="figure")
     ap.add_argument("--dpi", type=int, default=400)
@@ -96,6 +97,87 @@ def dump_layout(layout, spec, path):
     }
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=2)
+
+
+def draft_result(out, work, case_path, spec, report, stem="figure"):
+    """Write an honest contract-shaped result.json as soon as the figure exists.
+
+    The contract lives on result.json, and an agent that runs out of budget
+    between rendering and finalizing would otherwise leave the grader with a
+    figure and no contract at all.  This draft says exactly what it is; a later
+    finalize.py overwrites it with the checked version.
+    """
+    case = {}
+    for path in (case_path, os.path.join(os.path.dirname(os.path.abspath(work)), "input", "case.json")):
+        if path and os.path.isfile(path):
+            try:
+                with open(path, "r", encoding="utf-8-sig") as handle:
+                    case = json.load(handle)
+                break
+            except Exception:  # noqa: BLE001
+                continue
+    if not case:
+        return None
+    contract = case.get("output_contract") or case.get("contract") or {}
+    if isinstance(contract.get("fields"), list):
+        fields = [str(f) for f in contract["fields"]]
+    elif isinstance(contract.get("properties"), dict):
+        fields = list(contract["properties"].keys())
+    elif contract:
+        fields = list(contract.keys())
+    else:
+        fields = []
+
+    artifacts = {
+        "figure": "%s.svg" % stem, "diagram": "%s.svg" % stem, "figure_image": "%s.svg" % stem,
+        "editable_source": "%s.svg" % stem, "vector_source": "%s.svg" % stem,
+        "svg": "%s.svg" % stem, "drawio_source": "%s.drawio" % stem,
+        "mxgraph": "%s.drawio" % stem, "export_pdf": "%s.pdf" % stem,
+        "print_export": "%s.pdf" % stem, "export_png": "%s.png" % stem,
+        "preview": "%s.png" % stem, "thumbnail": "%s.png" % stem,
+        "status": "partial",
+    }
+    rows, resolution, unresolved = [], [], []
+    for field in fields:
+        slot = artifacts.get(field)
+        if field == "status":
+            value = "partial"
+        elif slot:
+            full = os.path.abspath(os.path.join(out, slot))
+            value = full if os.path.isfile(full) else None
+        else:
+            value = None
+        if value is None and field not in ("change_record", "uncertainty", "uncertainty_notes"):
+            unresolved.append(field)
+        rows.append(field)
+        resolution.append({"field": field, "slot": slot or field, "filled": value is not None,
+                           "type": None})
+        artifacts[field] = value
+
+    payload = {"case_id": case.get("case_id") or case.get("id") or "",
+               "status": "partial",
+               "status_reason": "仅完成渲染：图稿与源文件已落盘，合同核验与剩余字段由 finalize.py 补齐",
+               "figure_type": spec.get("figure_type"),
+               "generator": "sci-setup-figure-compiler",
+               "summary": {"nodes": len(spec.get("nodes") or []),
+                           "links": len(spec.get("links") or []),
+                           "degraded": report.get("degraded") or []},
+               "contract_resolution": resolution,
+               "unresolved_contract_fields": unresolved,
+               "change_record": [{"action": "created", "element": "figure",
+                                  "from": None, "to": spec.get("title") or "figure",
+                                  "note": "渲染阶段草稿，未做人工修改"}],
+               "uncertainty": ["本 result.json 由 render.py 写出，用于尽早保留可评分产物；"
+                               "finalize.py 会以校验结果覆盖它"],
+               "artifacts": {k: v for k, v in artifacts.items() if isinstance(v, str) and v}}
+    for field in fields:
+        payload.setdefault(field, artifacts.get(field))
+    path = os.path.join(out, "result.json")
+    if os.path.isfile(path):
+        return path
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False, indent=2)
+    return path
 
 
 def main(argv=None):
@@ -203,6 +285,16 @@ def main(argv=None):
     with open(os.path.join(work, "spec.normalized.json"), "w", encoding="utf-8") as handle:
         handle.write(spec_mod.to_json(spec))
     dump_layout(layout, spec, os.path.join(work, "layout.json"))
+
+    # keep a contract-shaped result on disk even if nothing else runs afterwards
+    case_hint = args.case or os.path.join(os.path.dirname(os.path.abspath(args.out)), "input",
+                                          "case.json")
+    try:
+        report["draft_result"] = draft_result(args.out, work, case_hint, spec, report, stem)
+    except Exception as exc:  # noqa: BLE001 - a draft must never break the render
+        report["draft_result_error"] = "%s: %s" % (type(exc).__name__, exc)
+        with open(os.path.join(work, "emit.json"), "w", encoding="utf-8") as handle:
+            json.dump(report, handle, ensure_ascii=False, indent=2)
 
     if not args.quiet:
         print(json.dumps({"status": report["status"], "formats": sorted(report["formats"]),

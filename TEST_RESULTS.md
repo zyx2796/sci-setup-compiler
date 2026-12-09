@@ -84,6 +84,7 @@
 | 17 | `change_record` 被绑成路径字符串 | 合同声明 `array`，却给了个 `.md` 路径 | 槽位取值改回记录数组，文件路径只进 `artifacts` |
 | 18 | 忘了 `--material` 就全判"原句查不到" | 校验器不读 `<out>/work/materials.txt`，`scan_inputs` 白扫 | 加兜底：没给 `--material` 时用 `work/materials.txt` |
 | 19 | 回边判定漏掉 `reflux` | 装置图的回流线画了，`loop_present` 仍判"没有回边" | 回边集合纳入 `type in (loop, reflux)` |
+| 20 | 合同只在最后一步才落盘 | 只跑到 render 就中断时，`/app/output` 里只有图、没有 `result.json`，评测侧看到"没有交付" | `render` 先写草稿 `result.json`（`partial`，只绑已存在产物），`finalize` 覆盖 |
 
 新增 `autospec.py`：材料 → 首版 spec（零模型决策）。三份测试材料实测：
 

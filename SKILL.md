@@ -51,6 +51,10 @@ python3 "$SKILL_DIR/resources/finalize.py" --case /input/case.json \
         --output /app/output --work /app/work
 ```
 
+`render.py` 会顺手在 `/app/output/result.json` 落一份**草稿**（`status=partial`，只绑已经
+存在的产物）。这样即使中途没时间收尾，交付目录里也有带 `case_id` 与合同字段的产物；
+`finalize.py` 随后会用真实校验结果覆盖它。
+
 `validate.py` 返回 2 表示有阻断项：先读 `/app/output/work/checks.json` 里那条 `detail`，
 改 spec 再重跑，不要绕过。`finalize.py` 之后可再跑一次 `validate.py`（此时 `result.json`
 已存在，`result_json_present` 会变绿）。
