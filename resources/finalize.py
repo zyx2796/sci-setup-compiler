@@ -437,6 +437,10 @@ def main(argv=None):
             fields = [k for k in contract.keys()]
 
     checks_doc = read_json(os.path.join(workdir, "checks.json"), {})
+    if not checks_doc:
+        # validate.py defaults to <out>/work; never treat "not where I looked" as
+        # "nothing was blocked", that would report a blocked figure as complete
+        checks_doc = read_json(os.path.join(outdir, "work", "checks.json"), {})
     spec_path = os.path.join(workdir, "spec.normalized.json")
     spec = spec_mod.normalise(read_json(spec_path, {"nodes": [{"label": "未生成"}]})) \
         if os.path.isfile(spec_path) else spec_mod.normalise({"nodes": [{"label": "未生成"}]})

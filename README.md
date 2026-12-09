@@ -101,3 +101,7 @@ setuplib/
 
 1.0.3 —— 草稿 `result.json` 的定位修正：`case.json` 在 `/input`、`/app/input`、`--auto` 目录
 三种位置都能找到（此前容器里 `/input/case.json` 找不到，草稿实际不落地）。
+
+1.1.0 —— 新增 `compile.py`：一条命令跑完扫描→草稿→渲染→校验→合同绑定，三个测试案例
+都直接 `complete`。同时修掉「`validate.py` 写 `<out>/work/checks.json`、`finalize.py`
+读 `/app/work/checks.json`」导致校验结果被忽略、阻断项被误报为 complete 的路径不一致。

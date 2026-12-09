@@ -1,20 +1,20 @@
 # 运行必需的脚本与资源
-# 只由 UTF-8 文本文件构成：22 个文件（不含本清单自身），合计 342749 B，无二进制、无软链接。
+# 只由 UTF-8 文本文件构成：23 个文件（不含本清单自身），合计 349211 B，无二进制、无软链接。
 
 name: sci-setup-figure-compiler
-version: "1.0.3"
-generated_by: "setuplib 1.0.3"
+version: "1.1.0"
+generated_by: "setuplib 1.1.0"
 
 files:
   - path: SKILL.md
     role: 调用契约：触发条件、四步命令 + --auto 草稿、spec 字段表、硬规则、检查项与修法、合同绑定、降级表
-    bytes: 16113
+    bytes: 16908
   - path: GITHUB_URL.txt
     role: 仓库地址
     bytes: 46
   - path: README.md
     role: 为什么这样设计、架构、覆盖与限制、版本
-    bytes: 6714
+    bytes: 7052
   - path: TEST_RESULTS.md
     role: 自检输出、三案例实测、两轮修掉的真实缺陷、复现命令
     bytes: 8501
@@ -24,14 +24,17 @@ files:
   - path: resources/autospec.py
     role: 材料 → 首版 spec 草稿：部件/步骤/阶段 + 只说得出方向的关系，宁缺勿造
     bytes: 29355
+  - path: resources/compile.py
+    role: 一条命令跑完扫描→渲染→校验→合同绑定，任何一步降级都不丢产物
+    bytes: 4917
   - path: resources/edit.py
     role: 源文件再编辑：spec / drawio / svg 三种模式 + EDITS.md
     bytes: 14182
   - path: resources/finalize.py
     role: 合同字段绑定 → result.json / REPORT.md / CHANGELOG.md / 三张 CSV / MANIFEST.json
-    bytes: 26688
+    bytes: 26957
   - path: resources/render.py
-    role: spec（或 --auto）→ 布局 → SVG/drawio/PDF/PNG，并写 work/layout.json
+    role: spec（或 --auto）→ 布局 → SVG/drawio/PDF/PNG + work/layout.json，并先落草稿 result.json
     bytes: 15301
   - path: resources/scan_inputs.py
     role: 读入材料并抽取设备位号/数值/编号步骤/单元/线索 → CANDIDATES.json + TASK_PLAN.md
@@ -71,4 +74,4 @@ files:
     bytes: 3885
   - path: resources/validate.py
     role: 32~33 项检查（grounded / semantics / export），阻断与提示分级
-    bytes: 32337
+    bytes: 32480

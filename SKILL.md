@@ -35,7 +35,20 @@ SKILL_DIR="/skills/weekly-skill"
 输入在 `/input`（`case.json`、`task.md`、材料 md/txt/pdf/csv），工作目录 `/app/work`，
 交付在 `/app/output`。
 
-## 四步
+## 一条命令（推荐）
+
+```bash
+python3 "$SKILL_DIR/resources/compile.py" --input /input --out /app/output --work /app/work
+```
+
+扫描 → 不需要你写 spec（材料直出草稿）→ 渲染 SVG/drawio/PDF/PNG → 校验 → 合同绑定，
+输出 `result.json`、`NODES/EDGES/STEPS.csv`、`EVIDENCE.md`、`REPORT.md`、`CHANGELOG.md`。
+退出码 0 = `complete`，4 = `partial`（原因在 `result.json.status_reason`），3 = 画不出来。
+
+**能只跑这一条就跑这一条**：它每一步都做完了，剩下的时间是拿去核对图面，而不是补流程。
+需要逐项控制（改 spec、逐条看阻断项）时再用下面的四条命令。
+
+## 四条命令（逐项控制）
 
 ```bash
 python3 "$SKILL_DIR/resources/scan_inputs.py" --input /input --work /app/work
@@ -290,6 +303,7 @@ resources/validate.py        32~33 项检查，分组 grounded / semantics / exp
 resources/finalize.py        合同绑定 → result.json / REPORT.md / 三张 CSV
 resources/edit.py            源文件再编辑（spec / drawio / svg 三种）
 resources/traced.py          元素 → 原句反查
+resources/compile.py         一条命令跑完扫描→渲染→校验→合同绑定
 resources/selftest.py        18 项自检
 resources/setuplib/          领域词表、规格归一、布局、双后端渲染、drawio
 ```

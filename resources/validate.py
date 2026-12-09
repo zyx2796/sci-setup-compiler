@@ -563,6 +563,7 @@ def run(out, material, case, spec, layout, emit):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="validate a rendered setup figure")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--work", default="", help="where checks.json goes; defaults to <out>/work")
     ap.add_argument("--material", default="")
     ap.add_argument("--case", default="")
     ap.add_argument("--spec", default="")
@@ -571,7 +572,7 @@ def main(argv=None):
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
 
-    work = os.path.join(args.out, "work")
+    work = os.path.abspath(args.work) if args.work else os.path.join(args.out, "work")
     spec_path = args.spec or os.path.join(work, "spec.normalized.json")
     layout_path = args.layout or os.path.join(work, "layout.json")
     emit_path = args.emit or os.path.join(work, "emit.json")
