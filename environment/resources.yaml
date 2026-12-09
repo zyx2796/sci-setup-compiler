@@ -1,0 +1,110 @@
+# 运行必需的脚本与资源
+# 只由 UTF-8 文本文件构成：21 个文件（不含本清单自身），合计 296098 B，无二进制、无软链接。
+
+name: sci-setup-figure-compiler
+version: "1.0.0"
+generated_by: "setuplib 1.0.0"
+
+files:
+  - path: GITHUB_URL.txt
+    role: （见文件头说明）
+    bytes: 46
+  - path: README.md
+    role: （见文件头说明）
+    bytes: 5649
+  - path: SKILL.md
+    role: 调用契约：触发条件、四步命令、spec 字段表、硬规则、检查项与修法、合同绑定、降级表
+    bytes: 14257
+  - path: TEST_RESULTS.md
+    role: （见文件头说明）
+    bytes: 6097
+  - path: examples/minimal_example.md
+    role: （见文件头说明）
+    bytes: 4294
+  - path: resources/edit.py
+    role: 源文件再编辑：spec / drawio / svg 三种模式 + EDITS.md
+    bytes: 14182
+  - path: resources/finalize.py
+    role: 合同字段绑定 → result.json / REPORT.md / NODES.csv / EDGES.csv / STEPS.csv / STAGES.csv
+    bytes: 25142
+  - path: resources/render.py
+    role: spec → 布局 → SVG/drawio/PDF/PNG，并写 work/layout.json 几何 sidecar
+    bytes: 8212
+  - path: resources/scan_inputs.py
+    role: 读入材料并抽取设备位号/数值/编号步骤/单元/线索 → CANDIDATES.json + TASK_PLAN.md
+    bytes: 8919
+  - path: resources/selftest.py
+    role: 17 项自检，含 6 条对抗用例，全部跑真实命令行
+    bytes: 19983
+  - path: resources/setuplib/__init__.py
+    role: 版本号；导入不引入第三方依赖
+    bytes: 309
+  - path: resources/setuplib/drawio.py
+    role: mxGraph 导出：顶点=部件、连接线=真 connector，图例随文件走
+    bytes: 9134
+  - path: resources/setuplib/fonts.py
+    role: 按字形覆盖选字体，PDF 注册；找不到 CJK 字体时如实报缺
+    bytes: 8599
+  - path: resources/setuplib/geom.py
+    role: 文字度量与包围盒（CJK 按 1 em，拉丁按字宽表）
+    bytes: 3933
+  - path: resources/setuplib/layout.py
+    role: 确定性布局：按单元分列 / 按步骤分行、走廊布线、标签避让、图例与脚注
+    bytes: 42420
+  - path: resources/setuplib/mplout.py
+    role: matplotlib 后端：PDF（TrueType 嵌入）与 PNG；与 SVG 同一布局对象
+    bytes: 19062
+  - path: resources/setuplib/parts.py
+    role: 唯一词表：20+ 部件类型、26 种连线语义、介质、证据分级、单元预设、位号规则
+    bytes: 22019
+  - path: resources/setuplib/spec.py
+    role: 规格归一化、图型推断、编码、由图面反推图例、统计
+    bytes: 23581
+  - path: resources/setuplib/svgout.py
+    role: 零依赖 SVG 后端：19 种符号、箭头/虚线、图例、脚注、逐元素 id 与语义属性
+    bytes: 24571
+  - path: resources/traced.py
+    role: 元素 → 原句反查，并判断原句是否真的在材料里
+    bytes: 3885
+  - path: resources/validate.py
+    role: 32~33 项检查：溯源、语义、导出三类；阻断/提示分级
+    bytes: 31804
+runtime:
+  python: ">=3.8"
+  import_time_dependencies: []          # 读表、建模、布局、校验、SVG/draw.io 导出均零第三方依赖
+  recommended:
+    matplotlib: ">=3.6"                 # 完整后端；缺失时自动降级为 SVG + drawio
+    fontTools: ">=4.0"                  # 字形覆盖验证（中文不出方框）
+    pillow: ">=9.0"                     # PNG dpi/像素复核
+  install: "pip install matplotlib fonttools pillow"
+  fonts:
+    auto_discovery: ["matplotlib 字体表", "fc-list", "/usr/share/fonts", "C:/Windows/Fonts"]
+    override_env: DIAG_FONT
+    verification: "fontTools 逐字检查 cmap，不靠字体名判断"
+
+inputs:
+  expected:
+    - /input/case.json         # case_id 与 output_contract
+    - /input/task.md           # 任务书
+    - 材料（md/txt/pdf/csv/tex），一个或多个
+  data_formats: [".md", ".txt", ".pdf", ".csv", ".tsv", ".json", ".tex"]
+
+outputs:
+  - figure.svg                 # 可编辑文字、layer-* 分层、逐元素 id 与 data-relation
+  - figure.drawio              # mxGraph：部件=顶点、连线=真连接线
+  - figure.pdf                 # TrueType 子集嵌入，文字可选中
+  - figure.png                 # 按声明 dpi（默认 400）
+  - NODES.csv / EDGES.csv      # 部件/连线表，含 source_file / locator / quote
+  - STEPS.csv / STAGES.csv     # 流程类图的步骤表、路线图的阶段表
+  - EVIDENCE.md / REPORT.md    # 元素→原句对照、检查结果与复现命令
+  - result.json                # case_id、合同字段、status、uncertainty、change_record
+  - work/checks.json           # 32~33 项检查明细
+  - work/CANDIDATES.json       # 材料扫描结果（可人工核对）
+  - work/layout.json           # 几何 sidecar，供 edit.py 与校验器复用
+
+limits:
+  - 不做统计分析与拟合，只表达材料里写明的装置、步骤与阶段
+  - 布局是确定性分层布局，不做手工精排；部件超过约 30 个建议拆面板
+  - 连线自动布线已消除穿框，但不等于现场安装图
+  - 无 matplotlib 时只出 SVG + drawio，PDF/PNG 在结果中如实标为未落实
+  - 扫描版 PDF 无文字层时不做 OCR 编造，只在报告里说明哪部分未画

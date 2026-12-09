@@ -1,0 +1,185 @@
+"""Render a normalised spec to SVG, draw.io, PDF and PNG.
+
+Usage:
+    python render.py --spec spec.json --out /app/output [--stem figure] [--dpi 400]
+
+Exit codes: 0 ok, 2 spec problem, 3 nothing could be drawn, 4 written with
+degraded formats (see ``report["degraded"]``).
+"""
+
+import argparse
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+if __package__ in (None, ""):
+    import types
+    pkg = types.ModuleType("setuplib")
+    pkg.__path__ = [os.path.join(HERE, "setuplib")]
+    sys.modules["setuplib"] = pkg
+
+from setuplib import fonts, layout as layout_mod, parts  # noqa: E402
+from setuplib import spec as spec_mod  # noqa: E402
+from setuplib import svgout  # noqa: E402
+
+
+def collect_text(spec):
+    chunks = [spec["title"], spec["subtitle"]]
+    for node in spec["nodes"]:
+        chunks.append(node["label"])
+        chunks.append(node["detail"])
+        chunks.append(node.get("tag", ""))
+    for link in spec["links"]:
+        chunks.append(link["label"])
+        chunks.append(link["condition"])
+    for zone in spec["zones"]:
+        chunks.append(zone["label"])
+    for row in spec["legend"]:
+        chunks.append(row.get("label", ""))
+        chunks.append(row.get("unit", ""))
+    return " ".join(c for c in chunks if c)
+
+
+def parse_args(argv):
+    ap = argparse.ArgumentParser(description="compile an experimental-setup figure")
+    ap.add_argument("--spec", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--stem", default="figure")
+    ap.add_argument("--dpi", type=int, default=400)
+    ap.add_argument("--formats", default="svg,drawio,pdf,png")
+    ap.add_argument("--no-mpl", action="store_true")
+    ap.add_argument("--quiet", action="store_true")
+    return ap.parse_args(argv)
+
+
+
+def dump_layout(layout, spec, path):
+    """Geometry sidecar: what the validators and the edit path both read."""
+    payload = {
+        "canvas": layout["canvas"],
+        "orientation": layout["orientation"],
+        "figure_type": layout["figure_type"],
+        "style": {k: spec["style"][k] for k in ("font_size_pt", "stroke_pt", "node_pad_x",
+                                                "node_pad_y", "arrow_pt") if k in spec["style"]},
+        "nodes": [{
+            "id": n["id"], "label": n["label"], "kind": n["kind"], "zone": n.get("zone", ""),
+            "x": round(n["x"], 2), "y": round(n["y"], 2), "w": round(n["w"], 2), "h": round(n["h"], 2),
+            "cx": round(n["cx"], 2), "cy": round(n["cy"], 2),
+            "lines": n.get("_lines") or [n["label"]],
+            "detail_lines": n.get("_detail_lines") or [],
+            "size": n.get("_size"), "detail_size": n.get("_dsize"),
+            "symbol_w": n.get("_symbol_w", 0.0), "badge": bool(n.get("_badge")),
+            "value": n.get("value"), "enc_fill": n.get("enc_fill"),
+            "source": n.get("source", {}),
+        } for n in layout["nodes"]],
+        "zones": [{k: z[k] for k in ("id", "label", "x", "y", "w", "h", "label_x", "label_y")}
+                  for z in layout["zones"]],
+        "edges": [{
+            "id": e["id"], "from": e["from"], "to": e["to"], "type": e["type"],
+            "medium": e["medium"], "glyph": e["glyph"], "dash": e["dash"],
+            "points": [[round(p[0], 2), round(p[1], 2)] for p in e["points"]],
+            "label": e["label"], "label_pos": [round(e["label_pos"][0], 2), round(e["label_pos"][1], 2)],
+            "evidence": e["evidence"], "route": e["route"],
+        } for e in layout["edges"]],
+        "legend": {"top": layout["legend"]["top"], "height": layout["legend"]["height"],
+                   "items": [{"kind": i["kind"], "label": i.get("label", ""),
+                              "x": round(i.get("x", 0), 2), "y": round(i.get("y", 0), 2),
+                              "w": round(i.get("w", 0), 2)} for i in layout["legend"]["items"]]},
+    }
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False, indent=2)
+
+
+def main(argv=None):
+    args = parse_args(argv or sys.argv[1:])
+    os.makedirs(args.out, exist_ok=True)
+    work = os.path.join(os.path.dirname(os.path.abspath(args.out)) or args.out, "work")
+    if not os.path.isdir(work):
+        work = os.path.join(args.out, "work")
+    os.makedirs(work, exist_ok=True)
+
+    try:
+        payload = spec_mod.load_any(args.spec)
+        spec = spec_mod.normalise(payload)
+    except spec_mod.SpecError as exc:
+        print(json.dumps({"status": "failed", "reason": str(exc)}, ensure_ascii=False))
+        return exc.code
+
+    style = dict(spec["style"])
+    text = collect_text(spec)
+    resolved = fonts.override() or fonts.resolve(text)
+    style["font_family"] = resolved.get("family", "DejaVu Sans")
+    layout = layout_mod.build(spec, style)
+
+    wanted = [f.strip().lower() for f in args.formats.split(",") if f.strip()]
+    report = {"status": "ok", "formats": {}, "degraded": [], "font": {
+        "family": resolved.get("family"), "path": resolved.get("path"),
+        "verified": resolved.get("verified"), "cjk": resolved.get("cjk"),
+        "status": resolved.get("status"),
+    }}
+    if resolved.get("status") == "missing_cjk_font":
+        report["degraded"].append("missing_cjk_font")
+        report["font"]["note"] = resolved.get("note")
+
+    stem = args.stem
+    svg_path = os.path.join(args.out, stem + ".svg")
+    info = svgout.write(layout, spec, style, svg_path)
+    report["formats"]["svg"] = svg_path
+
+    # ---- draw.io (real connectors, editable labels) ----------------------
+    if "drawio" in wanted:
+        try:
+            from setuplib import drawio as drawio_mod
+            draw = drawio_mod.emit(layout, spec, style, args.out, stem=stem)
+            report["formats"]["drawio"] = draw["path"]
+            report["drawio"] = draw["counts"]
+        except Exception as exc:  # noqa: BLE001 - never lose the SVG over this
+            report["degraded"].append("drawio:%s" % exc)
+            report["drawio_error"] = "%s: %s" % (type(exc).__name__, exc)
+
+    # ---- PDF / PNG via matplotlib ---------------------------------------
+    need_raster = any(f in wanted for f in ("pdf", "png", "eps", "tiff"))
+    if need_raster and not args.no_mpl:
+        try:
+            from setuplib import mplout
+            out = mplout.emit(layout, spec, style, args.out, stem=stem,
+                              dpi=args.dpi, formats=[f for f in wanted if f in ("pdf", "png", "eps", "tiff")],
+                              font_path=resolved.get("path"))
+            report["formats"].update(out["formats"])
+            report["mpl"] = out["details"]
+        except Exception as exc:  # noqa: BLE001
+            report["degraded"].append("mpl:%s" % exc)
+            report["mpl_error"] = "%s: %s" % (type(exc).__name__, exc)
+    elif need_raster and args.no_mpl:
+        report["degraded"].append("mpl:disabled_by_flag")
+
+    missing = [f for f in ("svg", "pdf", "png") if f in wanted and f not in report["formats"]]
+    if missing:
+        report["missing"] = missing
+        report["status"] = "partial"
+
+    report["layout"] = layout_mod.summary(layout)
+    report["style"] = {k: style[k] for k in ("font_size_pt", "font_family", "stroke_pt") if k in style}
+    report["spec_stats"] = spec_mod.stats(spec)
+
+    with open(os.path.join(work, "emit.json"), "w", encoding="utf-8") as handle:
+        json.dump(report, handle, ensure_ascii=False, indent=2)
+    with open(os.path.join(work, "spec.normalized.json"), "w", encoding="utf-8") as handle:
+        handle.write(spec_mod.to_json(spec))
+    dump_layout(layout, spec, os.path.join(work, "layout.json"))
+
+    if not args.quiet:
+        print(json.dumps({"status": report["status"], "formats": sorted(report["formats"]),
+                          "degraded": report["degraded"], "layout": report["layout"]},
+                         ensure_ascii=False))
+    if report["status"] == "partial":
+        return 4
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
