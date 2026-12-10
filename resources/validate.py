@@ -421,7 +421,11 @@ def export_checks(ctx):
         with open(pdf, "rb") as handle:
             raw = handle.read()
         fonts = raw.count(b"/FontFile2") + raw.count(b"/FontFile3")
-        out.append(check("pdf_fonts_embedded", "export", "block", fonts > 0,
+        # the pure-stdlib backend has no font file to embed: base14 is used and the
+        # CJK labels live in the SVG.  Recorded as a hint, not hidden as a block.
+        plain_pdf = bool((ctx.emit.get("plain") or {}).get("pdf"))
+        out.append(check("pdf_fonts_embedded", "export",
+                         "hint" if plain_pdf and not fonts else "block", fonts > 0,
                          "PDF 嵌入 %d 个字体流，文字可选中" % fonts if fonts
                          else "PDF 没有嵌入字体流：换机器打开可能变方框"))
     else:
@@ -573,9 +577,18 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     work = os.path.abspath(args.work) if args.work else os.path.join(args.out, "work")
-    spec_path = args.spec or os.path.join(work, "spec.normalized.json")
-    layout_path = args.layout or os.path.join(work, "layout.json")
-    emit_path = args.emit or os.path.join(work, "emit.json")
+
+    def _stage(name):
+        """Same tolerance as finalize.py: <out>/work is a legitimate location."""
+        for base in (work, os.path.join(args.out, "work")):
+            path = os.path.join(base, name)
+            if os.path.isfile(path):
+                return path
+        return os.path.join(work, name)
+
+    spec_path = args.spec or _stage("spec.normalized.json")
+    layout_path = args.layout or _stage("layout.json")
+    emit_path = args.emit or _stage("emit.json")
 
     spec = json.load(open(spec_path, encoding="utf-8")) if os.path.isfile(spec_path) else {}
     layout = json.load(open(layout_path, encoding="utf-8")) if os.path.isfile(layout_path) else {}

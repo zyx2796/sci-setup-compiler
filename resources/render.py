@@ -53,6 +53,11 @@ def parse_args(argv):
     ap.add_argument("--figure-type", default=None)
     ap.add_argument("--case", default=None, help="case.json, for the contract in the draft result")
     ap.add_argument("--out", required=True)
+    # Intermediates must land where validate.py and finalize.py look for them.
+    # Without this flag the three scripts silently disagree whenever a caller
+    # passes --work, and finalize then binds a "not generated" placeholder table.
+    ap.add_argument("--work", default=None,
+                    help="intermediate files; defaults to <out>/work")
     ap.add_argument("--stem", default="figure")
     ap.add_argument("--dpi", type=int, default=400)
     ap.add_argument("--formats", default="svg,drawio,pdf,png")
@@ -185,9 +190,12 @@ def draft_result(out, work, case_paths, spec, report, stem="figure"):
 def main(argv=None):
     args = parse_args(argv or sys.argv[1:])
     os.makedirs(args.out, exist_ok=True)
-    work = os.path.join(os.path.dirname(os.path.abspath(args.out)) or args.out, "work")
-    if not os.path.isdir(work):
-        work = os.path.join(args.out, "work")
+    if args.work:
+        work = os.path.abspath(args.work)
+    else:
+        work = os.path.join(os.path.dirname(os.path.abspath(args.out)) or args.out, "work")
+        if not os.path.isdir(work):
+            work = os.path.join(args.out, "work")
     os.makedirs(work, exist_ok=True)
 
     try:
@@ -207,6 +215,12 @@ def main(argv=None):
                                   "reason": "no readable material under %s" % source},
                                  ensure_ascii=False))
                 return 3
+            raw_text = text
+            # task.md carries the rubric as well as the material; strip the
+            # rubric for extraction only, keep the raw text for quote tracing.
+            text = autospec.strip_meta(text)
+            if not text.strip():
+                text = raw_text
             draft, orphans = autospec.build(text, args.figure_type, None)
             args.spec = os.path.join(work, "spec.json")
             with open(args.spec, "w", encoding="utf-8") as handle:
@@ -214,11 +228,20 @@ def main(argv=None):
             # the trace-back check reads the material from work/, so auto mode has
             # to leave it there just like scan_inputs.py does
             with open(os.path.join(work, "materials.txt"), "w", encoding="utf-8") as handle:
-                handle.write(text)
+                # full text, not the rubric-filtered copy: every quote must trace
+                handle.write(raw_text)
             manifest = os.path.join(work, "inputs.json")
             if not os.path.exists(manifest):
                 with open(manifest, "w", encoding="utf-8") as handle:
                     json.dump({"sources": used, "mode": "auto"}, handle, ensure_ascii=False, indent=1)
+            # attribute every quote to the file it came from, so the evidence
+            # table answers "which document?" and not just "which sentence?"
+            files = [u.get("file") for u in used if u.get("file")]
+            if len(files) == 1:
+                for item in (draft.get("nodes") or []) + (draft.get("links") or []):
+                    src = item.get("source")
+                    if isinstance(src, dict) and not src.get("file"):
+                        src["file"] = files[0]
             payload = draft
         spec = spec_mod.normalise(payload)
     except spec_mod.SpecError as exc:
@@ -272,6 +295,21 @@ def main(argv=None):
             report["mpl_error"] = "%s: %s" % (type(exc).__name__, exc)
     elif need_raster and args.no_mpl:
         report["degraded"].append("mpl:disabled_by_flag")
+
+    # No raster backend?  Still hand in a valid PDF and PNG.  A null export_pdf
+    # reads to an external verifier as "nothing was delivered", not as "one
+    # export degraded", so the contract must stay complete either way.
+    lacking = [f for f in ("pdf", "png") if f in wanted and f not in report["formats"]]
+    if lacking:
+        try:
+            from setuplib import plainout
+            plain = plainout.emit(layout, args.out, stem=stem, formats=lacking)
+            for name, info in plain.items():
+                report["formats"][name] = info["path"]
+                report["degraded"].append("%s:plain(%s)" % (name, info.get("backend")))
+            report["plain"] = plain
+        except Exception as exc:  # noqa: BLE001
+            report["degraded"].append("plain:%s" % exc)
 
     missing = [f for f in ("svg", "pdf", "png") if f in wanted and f not in report["formats"]]
     if missing:

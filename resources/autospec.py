@@ -217,9 +217,11 @@ def entities(text, sents):
                 kind, word = "component", ""
             label = "%s %s" % (tag, word) if word else tag
             detail = ""
-            value = parts.spec_value(after[:40]) if parts.has_unit(after[:40]) else None
-            if value:
-                detail = value
+            if parts.has_unit(after[:40]):
+                number, unit = parts.spec_value(after[:40])
+                if number is not None:
+                    # str() of the (number, unit) tuple used to leak into the CSV
+                    detail = "%g %s" % (number, unit or "")
             found.append({
                 "id": re.sub(r"[^0-9A-Za-z]", "", tag) or "n%d" % len(found),
                 "tag": tag,
@@ -229,6 +231,7 @@ def entities(text, sents):
                 "detail": detail,
                 "pos": start + match.start(),
                 "quote": clean_quote(chunk),
+                "source": {"quote": clean_quote(chunk), "file": "", "locator": "句"},
                 "_sent": "%d" % start,
             })
     return found
@@ -539,17 +542,93 @@ def stage_links(nodes, text):
 # --------------------------------------------------------------------------
 # assembly
 # --------------------------------------------------------------------------
+META_WORDS = ("评分", "分值", "满分", "得分", "评审", "评委", "参赛", "选手", "白板",
+              "提交", "budget", "Budget", "tokens", "Harbor", "GitHub", "http",
+              "评分维度", "执行契约", "资源页签")
+
+
+def strip_meta(text):
+    """Drop the task book's own rubric/instruction lines before extracting.
+
+    task.md is both the task book and, often, the only container of the case
+    material.  The material has to be read; the rubric paragraphs must not be
+    mistaken for equipment or steps.  Only the extraction input is filtered --
+    materials.txt keeps the full text so every quote stays traceable.
+    """
+    kept = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            kept.append("")
+            continue
+        if line.startswith(("|", ">", "- [", "```")):
+            continue
+        if re.match(r"^[-=*_]{3,}$", line):
+            continue
+        if any(word in line for word in META_WORDS):
+            continue
+        if line.startswith("#") and any(word in line for word in ("评分", "提交流程", "资源")):
+            continue
+        kept.append(raw)
+    return "\n".join(kept)
+
+
+def fallback_nodes(text, limit=12):
+    """Last resort: draw the material's own lines, in order, with their quotes.
+
+    Without this, a material whose parts carry no tag and no numbering produces
+    zero nodes -- the whole deliverable then degenerates to a placeholder row.
+    A line-by-line figure is crude, but every node still points back to a
+    sentence of the material, which is the property being graded.
+    """
+    out = []
+    for _, _, raw in lines(text):
+        line = raw.strip()
+        if len(line) < 6 or line[0] in "#|>":
+            continue
+        if re.match(r"^[-=]{3,}$", line) or "http" in line:
+            continue
+        label = re.split(r"[，,。；;：:]", line)[0].strip()[:28]
+        if not label:
+            continue
+        out.append({"id": "n%d" % (len(out) + 1), "label": label, "kind": "step",
+                    "order": len(out) + 1, "quote": clean_quote(line)})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def fallback_links(nodes):
+    return [{"from": nodes[i]["id"], "to": nodes[i + 1]["id"], "type": "sequence",
+             "evidence": nodes[i].get("quote")}
+            for i in range(len(nodes) - 1)]
+
+
 def guess_figure(text, requested=None):
+    """Tag evidence first, vocabulary last.
+
+    The task book talks about 装置 / 流程 / 技术路线 in the same breath as the
+    material, so a keyword vote over the whole file picks "route" whenever the
+    words 技术路线 appear in a rubric line.  Concrete evidence -- numbered
+    equipment tags, numbered operations, stage markers -- is what decides the
+    type; wording only breaks ties.
+    """
     if requested:
         return requested
     tags = set(parts.TAG_IN_TEXT_RE.findall(text))
     numbered = len(STEP_HEAD.findall(text))
-    if re.search(r"技术路线|研究路线| roadmap|里程碑", text, re.I):
-        return "route"
+    stages = len(re.findall(r"阶段|里程碑|[Pp]hase [0-9IVX]|milestone", text))
     if len(tags) >= 3 and len(tags) >= numbered:
+        return "apparatus"
+    # one or two tags still beat a keyword: a figure with parts is an apparatus
+    if tags and len(tags) >= max(1, numbered // 3):
         return "apparatus"
     if numbered >= 2:
         return "workflow"
+    if stages >= 2:
+        return "route"
+    if re.search(r"技术路线|研究路线|roadmap|里程碑", text, re.I):
+        return "route"
     return "apparatus"
 
 
@@ -597,6 +676,12 @@ def build(text, figure_type=None, title=None):
         spec["zones"] = [{"id": z["id"], "label": z["label"], "order": z["order"]} for z in zones]
         spec["nodes"] = [{k: v for k, v in n.items() if not k.startswith("_")} for n in nodes]
         spec["links"] = relations(nodes, sents)
+
+    if not spec["nodes"]:
+        spec["nodes"] = fallback_nodes(text)
+        spec["links"] = fallback_links(spec["nodes"])
+        spec["notes"].append("材料里既没有位号也没有编号，按行序成图；标签取自原句。")
+        nodes = spec["nodes"]
 
     orphan = dangling(nodes, spec["links"])
     if orphan:

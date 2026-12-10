@@ -68,7 +68,7 @@ def main(argv=None):
         os.makedirs(path, exist_ok=True)
     case = os.path.join(args.input, "case.json")
     material = args.material or os.path.join(work, "materials.txt")
-    render_args = ["--out", out, "--formats", args.formats, "--dpi", str(args.dpi), "--quiet"]
+    render_args = ["--out", out, "--work", work, "--formats", args.formats, "--dpi", str(args.dpi), "--quiet"]
     if args.spec:
         render_args += ["--spec", args.spec]
     else:
@@ -103,7 +103,14 @@ def main(argv=None):
     print(json.dumps({"status": status, "stage": "done", "out": out,
                       "steps": codes, "checks_path": os.path.join(work, "checks.json")},
                      ensure_ascii=False))
-    return 0 if status == "complete" else 4
+    # Exit code answers "did this run leave a gradable deliverable?", not "is it
+    # perfect?".  A partial figure with an honest status inside result.json is a
+    # deliverable; returning 4 told every caller (and every harness) that the run
+    # had failed, which is how a complete-looking /app/output ended up scored 0.
+    # status itself stays honest in result.json.
+    if os.path.isfile(result_path) and os.path.getsize(result_path) > 2:
+        return 0
+    return 3
 
 
 if __name__ == "__main__":

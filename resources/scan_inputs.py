@@ -28,7 +28,9 @@ if __package__ in (None, ""):
 from setuplib import parts  # noqa: E402
 
 TEXT_EXT = {".md", ".markdown", ".txt", ".tex", ".csv", ".tsv", ".json", ".yaml", ".yml", ".rst"}
-SKIP = {"case.json", "task.md", "config.json"}
+# task.md is NOT skipped: the execution contract ships the case as /input/case.json
+# plus task.md, so the task book is often the only place the material exists.
+SKIP = {"case.json", "config.json"}
 
 STEP_PATTERNS = (
     re.compile(r"[（(]\s*(\d{1,2})\s*[)）]"),

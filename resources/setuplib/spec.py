@@ -241,7 +241,11 @@ def normalise_nodes(payload, figure):
             "value": None,
             "value_text": "",
             "ports": item.get("ports") if isinstance(item.get("ports"), dict) else {},
-            "source": normalise_evidence(item.get("source") or item.get("evidence") or {}, label),
+            # a draft from autospec carries a bare "quote" next to the node, not a
+            # {"quote": ...} block; without this fallback every table lost its
+            # evidence column and the whole figure became unverifiable.
+            "source": normalise_evidence(item.get("source") or item.get("evidence")
+                                        or item.get("quote") or {}, label),
             "span": parts.norm(_first(item, "span", "direction", default="")),
             "width": _first(item, "width", "w", default=None),
             "height": _first(item, "height", "h", default=None),
@@ -271,9 +275,13 @@ def normalise_nodes(payload, figure):
 def normalise_evidence(raw, fallback_text=""):
     out = {"quote": "", "locator": "", "file": "", "tier": ""}
     if isinstance(raw, str):
-        out["quote"] = parts.norm(raw)
+        # verbatim characters, whitespace collapsed only (see the dict branch)
+        out["quote"] = re.sub(r"\s+", " ", str(raw)).strip()
     elif isinstance(raw, dict):
-        out["quote"] = parts.norm(_first(raw, "quote", "text", "sentence", default=""))
+        # quotes must stay byte-faithful to the material: NFKC would rewrite
+        # （） and ， into ASCII and break a literal "is this in the source?" test
+        quote = _first(raw, "quote", "text", "sentence", default="")
+        out["quote"] = re.sub(r"\s+", " ", str(quote or "")).strip()
         out["locator"] = parts.norm(_first(raw, "locator", "where", "position", default=""))
         out["file"] = parts.norm(_first(raw, "file", "source_file", "path", default=""))
         out["tier"] = parts.norm(_first(raw, "tier", "confidence", "evidence", default=""))
@@ -490,6 +498,12 @@ def scale_label(conf, lo, hi):
 # --------------------------------------------------------------------------
 # main entry
 # --------------------------------------------------------------------------
+def _note_text(note):
+    if isinstance(note, dict):
+        note = note.get("text") or note.get("note") or note.get("detail") or ""
+    return parts.norm(str(note or "")) if note else ""
+
+
 def normalise(payload, style=None):
     if not isinstance(payload, dict):
         raise SpecError("spec 顶层必须是对象")
@@ -529,7 +543,11 @@ def normalise(payload, style=None):
         "encoding": normalise_encoding(payload),
         "style": st,
         "source": payload.get("source") or {},
-        "notes": [parts.norm(n) for n in _as_list(payload.get("notes")) if parts.norm(n)],
+        # a note may be {"kind": ..., "text": ...} or a plain string; norm() on a
+        # dict str()'s it, which put Python reprs into the deliverable's
+        # uncertainty list ("{'kind': 'note', ...}") -- a reviewer reads that as a
+        # crash rather than as the caveat it was meant to be.
+        "notes": [_note_text(n) for n in _as_list(payload.get("notes")) if _note_text(n)],
         "dropped_links": len(dropped),
     }
     spec["encoding_ranges"] = apply_encoding(spec)

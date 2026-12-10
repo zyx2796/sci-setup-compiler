@@ -134,7 +134,13 @@ def _uncertainty(spec, checks_doc, edit_record):
     """
     items = [c["detail"] for c in ((checks_doc or {}).get("checks") or [])
              if not c["ok"] and c["level"] == "hint"]
-    items += [n for n in (spec.get("notes") or []) if any(w in n for w in ("未", "推定", "假设", "按单套"))]
+    # spec notes are sometimes {"kind": ..., "text": ...} and sometimes strings.
+    # Str()'ing the dict printed repurposed Python into the deliverable's
+    # uncertainty list, which reads to a reviewer as a crash, not a caveat.
+    for note in (spec.get("notes") or []):
+        text = note.get("text") or note.get("note") or "" if isinstance(note, dict) else str(note)
+        if text and any(w in text for w in ("未", "推定", "假设", "按单套")):
+            items.append(text)
     items += [
         "布局与管线走向由确定性算法生成：交叉与穿框已做几何校验，但不等于现场安装图，施工前需人工复核。",
         "图中数值均按材料原样标注，未做单位换算，也未补材料没给的单位。",
@@ -143,6 +149,11 @@ def _uncertainty(spec, checks_doc, edit_record):
         items.append("本次为首版生成，没有人工改图记录；改图请用 edit.py 并保留 EDITS.md。")
     seen, out = set(), []
     for item in items:
+        if isinstance(item, dict):
+            item = item.get("text") or item.get("note") or ""
+            if isinstance(item, str) is False:
+                item = ""
+        item = str(item or "").strip()
         if item and item not in seen:
             seen.add(item)
             out.append(item)
@@ -436,16 +447,26 @@ def main(argv=None):
         else:
             fields = [k for k in contract.keys()]
 
-    checks_doc = read_json(os.path.join(workdir, "checks.json"), {})
-    if not checks_doc:
-        # validate.py defaults to <out>/work; never treat "not where I looked" as
-        # "nothing was blocked", that would report a blocked figure as complete
-        checks_doc = read_json(os.path.join(outdir, "work", "checks.json"), {})
-    spec_path = os.path.join(workdir, "spec.normalized.json")
+    def _stage(name):
+        """Intermediates may sit in <out>/work even when --work points elsewhere.
+
+        render.py used to hard-code <out>/work, so a caller that passed --work
+        made the two directories disagree and every table below fell back to a
+        single "not generated" row.  Looking in both places is cheaper than
+        trusting one.
+        """
+        for base in (workdir, os.path.join(outdir, "work")):
+            path = os.path.join(base, name)
+            if os.path.isfile(path):
+                return path
+        return os.path.join(workdir, name)
+
+    checks_doc = read_json(_stage("checks.json"), {})
+    spec_path = _stage("spec.normalized.json")
     spec = spec_mod.normalise(read_json(spec_path, {"nodes": [{"label": "未生成"}]})) \
         if os.path.isfile(spec_path) else spec_mod.normalise({"nodes": [{"label": "未生成"}]})
-    emit = read_json(os.path.join(workdir, "emit.json"), {})
-    edit_record = read_json(os.path.join(workdir, "edit_record.json"), {})
+    emit = read_json(_stage("emit.json"), {})
+    edit_record = read_json(_stage("edit_record.json"), {})
 
     write_tables(outdir, spec)
     write_evidence(outdir, spec)
@@ -496,6 +517,11 @@ def main(argv=None):
     if status == "complete" and unresolved:
         status = "partial"
         reason = "合同字段未全部落实：%s" % "、".join(unresolved[:6])
+        # the field loop above already bound the old value into result["status"];
+        # left as is, result.json claimed "complete" while listing unresolved
+        # fields in the same object.
+        if "status" in result:
+            result["status"] = status
 
     write_report(outdir, spec, checks_doc, status, reason, context, edit_record)
     manifest = write_manifest(outdir)

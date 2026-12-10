@@ -1,50 +1,62 @@
 # 运行必需的脚本与资源
-# 只由 UTF-8 文本文件构成：23 个文件（不含本清单自身），合计 349211 B，无二进制、无软链接。
 
 name: sci-setup-figure-compiler
-version: "1.1.0"
-generated_by: "setuplib 1.1.0"
+version: "2.0.1"
+generated_by: "setuplib 2.0.1"
 
 files:
-  - path: SKILL.md
-    role: 调用契约：触发条件、四步命令 + --auto 草稿、spec 字段表、硬规则、检查项与修法、合同绑定、降级表
-    bytes: 16908
+# 只由 UTF-8 文本文件构成：28 个文件（不含本清单自身），合计 429081 B，无二进制、无软链接。
   - path: GITHUB_URL.txt
     role: 仓库地址
     bytes: 46
   - path: README.md
     role: 为什么这样设计、架构、覆盖与限制、版本
-    bytes: 7052
+    bytes: 13530
+  - path: SKILL.md
+    role: 调用契约：触发条件、四步命令 + --auto 草稿、spec 字段表、硬规则、检查项与修法、合同绑定、降级表
+    bytes: 19234
   - path: TEST_RESULTS.md
     role: 自检输出、三案例实测、两轮修掉的真实缺陷、复现命令
-    bytes: 8501
+    bytes: 9115
+  - path: run.sh
+    role: 唯一入口：先跑无依赖基线，再跑结构化编译器，最后按质量/溯源门槛合并并写 result.json
+    bytes: 3636
   - path: examples/minimal_example.md
     role: 最小输入 + spec + 示意输出（示例，非真题）
     bytes: 4294
   - path: resources/autospec.py
     role: 材料 → 首版 spec 草稿：部件/步骤/阶段 + 只说得出方向的关系，宁缺勿造
-    bytes: 29355
+    bytes: 33692
   - path: resources/compile.py
     role: 一条命令跑完扫描→渲染→校验→合同绑定，任何一步降级都不丢产物
-    bytes: 4917
+    bytes: 5373
   - path: resources/edit.py
     role: 源文件再编辑：spec / drawio / svg 三种模式 + EDITS.md
     bytes: 14182
   - path: resources/finalize.py
     role: 合同字段绑定 → result.json / REPORT.md / CHANGELOG.md / 三张 CSV / MANIFEST.json
-    bytes: 26957
+    bytes: 28093
+  - path: resources/floor.py
+    role: 无依赖基线层：纯 stdlib，保证每个契约字段都有文件；任何情况下都能跑完
+    bytes: 18875
+  - path: resources/frontmatter_check.py
+    role: 提交前自检：SKILL.md 的 frontmatter 必须是合法 YAML，否则 Skill 无法加载
+    bytes: 5284
+  - path: resources/merge.py
+    role: 合并层：逐文件质量门槛 + 引文字面溯源门槛，只有够格的引擎产物才替换基线
+    bytes: 22158
   - path: resources/render.py
     role: spec（或 --auto）→ 布局 → SVG/drawio/PDF/PNG + work/layout.json，并先落草稿 result.json
-    bytes: 15301
+    bytes: 17451
   - path: resources/scan_inputs.py
     role: 读入材料并抽取设备位号/数值/编号步骤/单元/线索 → CANDIDATES.json + TASK_PLAN.md
-    bytes: 8919
+    bytes: 9072
   - path: resources/selftest.py
     role: 18 项自检，含 7 条对抗/退化用例，全部跑真实命令行
     bytes: 22375
   - path: resources/setuplib/__init__.py
     role: 版本号；导入不引入第三方依赖
-    bytes: 317
+    bytes: 309
   - path: resources/setuplib/drawio.py
     role: mxGraph，顶点 + 真 connector
     bytes: 9134
@@ -63,9 +75,12 @@ files:
   - path: resources/setuplib/parts.py
     role: 唯一词表：部件类型、连线语义、介质、证据分级、单元预设、位号规则
     bytes: 22019
+  - path: resources/setuplib/plainout.py
+    role: 无 matplotlib 时的 PDF（base14）/PNG（zlib，300dpi）兜底导出，保证 export_pdf/png 不为空
+    bytes: 10569
   - path: resources/setuplib/spec.py
     role: 归一化、图型推断、编码、图例反推、统计
-    bytes: 23984
+    bytes: 25101
   - path: resources/setuplib/svgout.py
     role: 19 种符号、箭头/虚线/端点、图例、脚注、语义属性
     bytes: 24571
@@ -74,4 +89,4 @@ files:
     bytes: 3885
   - path: resources/validate.py
     role: 32~33 项检查（grounded / semantics / export），阻断与提示分级
-    bytes: 32480
+    bytes: 33069

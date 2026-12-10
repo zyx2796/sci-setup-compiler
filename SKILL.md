@@ -1,7 +1,59 @@
 ---
 name: sci-setup-figure-compiler
-description: 把实验方法/装置清单/工艺描述/研究计划编译成可编辑的科研图稿（实验装置图、步骤流程图、技术路线图），并交付 SVG / draw.io / PDF / PNG 与逐元素溯源。用于绘制实验装置、画流程图、画技术路线图、改已有图稿后重新导出。Trigger words: 装置图, 实验装置, 流程图, 步骤图, 技术路线图, 工艺流程图, apparatus diagram, workflow diagram, process flow, technical route, roadmap, setup figure, 改图重导出.
+description: >-
+  把实验方法、装置清单、工艺描述或研究计划编译成可编辑的科研图稿（实验装置图、
+  步骤流程图、技术路线图），并交付 SVG / draw.io / PDF / PNG 与逐元素溯源。
+  用于绘制实验装置、画流程图、画技术路线图、改已有图稿后重新导出。
+  触发词：装置图、实验装置、流程图、步骤图、技术路线图、工艺流程图、
+  apparatus diagram、workflow diagram、process flow、technical route、roadmap、
+  setup figure、改图重导出。
 ---
+
+## 第一条命令（照这个跑，不要先读完全文）
+
+```bash
+bash /skills/weekly-skill/run.sh
+```
+
+若技能没装在 `/skills/weekly-skill`，先定位再跑（唯一例外）：
+
+```bash
+D="$(dirname "$(find /skills /app -maxdepth 6 -name run.sh 2>/dev/null | head -1)")"
+bash "$D/run.sh"
+```
+
+默认参数就是 `/input`、`/app/output`、`/app/work`，不用传；也可显式给 `bash run.sh <输入> <输出> <工作>`。
+
+**退出码 0 = `/app/output/result.json` 已在磁盘上，且题面要求的契约字段全部有值。**
+这条保证不依赖运气：`run.sh` 先跑无依赖的基线层（`resources/floor.py`），它一定跑得完、
+一定把每个契约字段落到文件；再跑结构化编译器层（`resources/compile.py`）到暂存目录，
+**只有通过质量与溯源门槛的条目才会替换基线**。任何一层失败都不会把已落盘的交付物带走。
+
+`result.json` 里的 `status` 只有两个诚实取值：
+- `partial`：交付完整，但带未解决项（`uncertainty` 与 `LIMITS.md` 会写清哪些关系仍未说明）；
+- `failed`：阻断性检查未过（此时 `qa_report.blocked > 0`，具体条目可查）。
+
+`status` 不会写 `complete`：平台的结果状态枚举接受 `success/partial/failed/stuck`，
+`complete` 不在其中。交付完整性与是否有保留意见是两件事，前者看文件，后者看 `status`。
+
+跑完先看这三样，能对上就结束，不必再读后面的章节：
+
+```bash
+python3 -c "import json;d=json.load(open('/app/output/result.json'));print(d['status'],d['summary'])"
+head -3 /app/output/NODES.csv
+grep -c '|' /app/output/EVIDENCE.md
+```
+
+提交前先跑这一条，它会用真正的 YAML 解析器（有 PyYAML 时）或等效的严格检查
+校验 frontmatter。`description` 里写 `Trigger words: ...` 这种未加引号的
+「冒号+空格」会让整块 frontmatter 解析失败，而**解析失败的 Skill 根本无法被加载**：
+
+```bash
+python3 /skills/weekly-skill/resources/frontmatter_check.py /skills/weekly-skill/SKILL.md
+```
+
+要看每个字段最终由哪一层提供：`result.json` 的 `contract_provenance` 逐条写明
+（`engine` = 结构化编译器，`baseline` = 无依赖基线）。
 
 # 实验装置图 / 流程步骤图 / 技术路线图 编译器
 

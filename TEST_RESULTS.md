@@ -116,3 +116,21 @@ python resources/finalize.py --case scratch/st1/input/case.json \
 python resources/edit.py --source scratch/st1/out/figure.drawio \
         --set 'node:P101=P-101 进料泵' --out scratch/st1/out/edit --stem figure
 ```
+
+## frontmatter 合法性（v2.0.1）
+
+```
+$ python3 resources/frontmatter_check.py SKILL.md
+{"file": "SKILL.md", "parser": "pyyaml", "keys": ["description", "name"], "ok": true, "problems": []}
+frontmatter_check: ok (pyyaml, 2 keys)
+```
+
+反例回归（故意写回旧写法 `description: … Trigger words: 装置图`）：
+
+```
+{"error": "mapping values are not allowed here ... line 2, column 32", "ok": false}
+frontmatter_check: INVALID YAML -- a Skill with a broken frontmatter cannot be loaded
+rc=3
+```
+
+无 PyYAML 时走严格分支，同一份合法文件同样返回 rc=0（实测 `parser: strict`）。
